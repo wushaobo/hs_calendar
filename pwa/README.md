@@ -120,7 +120,7 @@ node tools/verify-cases.mjs
 ## 更新节假日数据
 
 1. 用新版 `../requirement/holidays.json` 覆盖 `public/data/holidays.json`，更新 README 的 `holiday dataVersion`。
-2. 递增 `public/sw.js` 顶部的 `CACHE` 版本（当前 `hs-calendar-v7`），确保已安装的 PWA 拿到新资源。
+2. 递增 `public/sw.js` 顶部的 `CACHE` 版本（当前 `hs-calendar-v8`），确保已安装的 PWA 拿到新资源。
 3. 重新部署。启动时应用会用新 JSON 覆盖 IndexedDB 中的节假日表，不会动 `day_records`。
 4. 若配置变化让已有记录不再落在工作日，应用会提示「失效记录」，由用户逐条清除或在新工作日补录。
 
