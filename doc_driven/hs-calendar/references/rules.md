@@ -16,11 +16,17 @@
 
 | 项 | 值 |
 |---|---|
+| skillVersion | `3.1.0` |
 | specVersion | `3` |
 | holiday dataVersion | `2027.1` |
 | 已知年份 | 由数据推导，当前 `2026`、`2027` |
 | 时区 | `Asia/Shanghai` |
 | 阈值 | `0.30`（固定，无设置入口） |
+
+`skillVersion` 使用语义化版本：MAJOR 跟随 `specVersion`（spec 4 → 4.0.0）；
+MINOR 表示同一 spec 下的行为/文案变化；PATCH 表示仅文档或本地调试修正。
+`SKILL.md` frontmatter 的 `metadata.version` 必须与本表一致；`metadata` 是
+可移植字段，不改变运行时行为。
 
 `knownYear(y)`：`holidays` 或 `workdayOverrides` 中存在任意 `y` 年的日期时，
 `y` 为已知年份；否则为未知年份。
