@@ -104,7 +104,9 @@ feasible = (S ≥ remain)                      # 仅当前月
 | `needs_days` | 当前月且 `S ≥ remain` 且 `remain > 0` | 还差 {remain} 天 |
 
 判定顺序：`data_pending` → `data_error` → `future_month` → `no_need` → `qualified` → 历史月 `below_target_ended` → 当前月 `too_late` → `needs_days`。
-未来月（已知年份）只展示 `W0` 与 `W`，不计算 A/need/remain/S；未知年份只显示「数据待补」。
+未来月（已知年份）显示「未来月份 / 达标需 N 天」与「工作日共 W 天」；
+`N = (3W + 9) // 10` 仅用于展示，`need` 字段仍为 null；不计算 A、remain、
+S；未知年份只显示「数据待补」。
 
 ## 3. 输出字段契约
 
@@ -123,6 +125,9 @@ feasible = (S ≥ remain)                      # 仅当前月
 | `feasible` | boolean \| null | 是否来得及；仅当前月且 W > 0；其他情况为 null |
 | `result_status` | string | 见 2.4 状态码 |
 | `invalid_records` | array | 无效记录 `{date, status}`；过期的 `pre_on_site` 自动删除，不列入 |
+
+未来月展示值 `N = ceil(0.3 × W) = (3W + 9) // 10` 仅用于文案，不属于
+`need` 字段；`future_month` 的 `need` 仍为 null。
 
 记录字段：`date`（`YYYY-MM-DD`）、`status`（`on_site` / `leave` / `pre_on_site`）、`updated_at`（ISO-8601）。
 
@@ -147,7 +152,7 @@ feasible = (S ≥ remain)                      # 仅当前月
 无记录时显示「到岗：无」「请假：无」。
 日期存储 `YYYY-MM-DD`；展示 `MM/DD`，跨年时补年份。
 
-当前月用上面的统计文案；未来月（已知年份）显示「工作日 {W0} 天 / 扣除请假后 {W} 天」，不显示已到岗/还需/剩余；未知年份显示「该年份节假日数据待补」。
+当前月用上面的统计文案；未来月（已知年份）显示「未来月份 / 达标需 N 天」「工作日共 W 天」，不显示已到岗/还需/剩余；未知年份显示「该年份节假日数据待补」。
 
 ### 4.2 错误文案
 
