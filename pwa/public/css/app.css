@@ -528,6 +528,21 @@ button {
   pointer-events: none;
 }
 
+.toast-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: #a7e0c0;
+  text-decoration: underline;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.toast-link:active {
+  opacity: 0.8;
+}
+
 :focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 2px;

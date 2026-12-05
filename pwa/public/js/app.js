@@ -72,6 +72,10 @@ const state = {
 let booting = false;
 let timersStarted = false;
 let swStarted = false;
+let swRegistration = null;
+let hasController = Boolean(navigator.serviceWorker?.controller);
+let updatePending = false;
+let updatePromptActive = false;
 let toastTimer = null;
 let suppressClickUntil = 0;
 let touchStart = null;
@@ -87,22 +91,64 @@ function statusText(status) {
   return String(status ?? '未知');
 }
 
-function showToast(message) {
-  els.toast.textContent = message;
+function renderUpdatePrompt() {
+  els.toast.replaceChildren();
+  els.toast.append(document.createTextNode('新版本已就绪，下次启动生效。或'));
+  const link = document.createElement('button');
+  link.type = 'button';
+  link.className = 'toast-link';
+  link.textContent = '立即生效';
+  link.addEventListener('click', () => {
+    updatePending = false;
+    updatePromptActive = false;
+    window.location.reload();
+  });
+  els.toast.append(link, document.createTextNode('？'));
   els.toast.hidden = false;
-  if (toastTimer) window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => {
-    els.toast.hidden = true;
-    toastTimer = null;
-  }, 2000);
+  els.toast.classList.add('is-update');
 }
 
-function hideToast() {
-  els.toast.hidden = true;
+function showUpdatePrompt() {
+  updatePromptActive = true;
   if (toastTimer) {
     window.clearTimeout(toastTimer);
     toastTimer = null;
   }
+  renderUpdatePrompt();
+}
+
+function showToast(message) {
+  const restoreUpdate = updatePending && updatePromptActive;
+  if (toastTimer) {
+    window.clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  els.toast.classList.remove('is-update');
+  els.toast.textContent = message;
+  els.toast.hidden = false;
+  toastTimer = window.setTimeout(() => {
+    toastTimer = null;
+    if (restoreUpdate && updatePending) {
+      updatePromptActive = true;
+      renderUpdatePrompt();
+    } else {
+      els.toast.hidden = true;
+    }
+  }, 2000);
+}
+
+function hideToast() {
+  if (toastTimer) {
+    window.clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  if (updatePending) {
+    showUpdatePrompt();
+    return;
+  }
+  updatePromptActive = false;
+  els.toast.classList.remove('is-update');
+  els.toast.hidden = true;
 }
 
 function isExpiredPre(record) {
@@ -693,6 +739,9 @@ function startTimers() {
     if (document.visibilityState !== 'visible') return;
     if (state.bootState !== 'ready') return;
     reloadRecords().catch((error) => console.warn('刷新记录失败', error));
+    if (swRegistration) {
+      swRegistration.update().catch((error) => console.warn('检查更新失败', error));
+    }
   });
 }
 
@@ -708,21 +757,20 @@ function registerServiceWorker() {
     location.hostname === '[::1]';
   if (!secure) return;
 
-  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hasController) {
+      hasController = true;
+      return;
+    }
+    updatePending = true;
+    showUpdatePrompt();
+  });
 
   navigator.serviceWorker
     .register('./sw.js', { scope: './', updateViaCache: 'none' })
     .then((registration) => {
+      swRegistration = registration;
       registration.update().catch(() => {});
-      registration.addEventListener('updatefound', () => {
-        const worker = registration.installing;
-        if (!worker) return;
-        worker.addEventListener('statechange', () => {
-          if (worker.state === 'installed' && hadController) {
-            showToast('新版本已就绪，下次打开生效');
-          }
-        });
-      });
     })
     .catch((error) => console.warn('Service Worker 注册失败', error));
 }
