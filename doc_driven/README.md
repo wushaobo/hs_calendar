@@ -31,7 +31,7 @@ skill 包在云端沙箱中只读；记录保存在 AI app 的资料库，由 sk
 
 本表是快照；权威来源是 skill 包内的 `references/rules.md` 第 1 节和
 `data/holidays.json`。`skillVersion` 同时写在 `SKILL.md` 的
-`metadata.version`；`specVersion` 与 `holiday dataVersion` 是独立版本。
+`version`；`specVersion` 与 `holiday dataVersion` 是独立版本。
 当前节假日数据覆盖 2026–2027；2028 及以后数据待补。
 
 ## 3. 部署与文件
@@ -235,4 +235,4 @@ skill 会把它列为「失效记录」，按提示清除或修正；数据不�
 | 2026-12-05 | 3 | 2027.1 | 同步 2027 节假日数据 |
 | 2026-12-06 | 3 | 2027.1 | 未来月文案改为「未来月份 / 达标需 N 天」「工作日共 W 天」，与 PWA/requirement 对齐；need 仍为 null |
 | 2026-12-06 | 3 | 2027.1 | 修复未来月跨年明细未补年份；修正本地测试日期示例 |
-| 2026-12-06 | 3 | 2027.1 | 引入 skillVersion `3.1.0`：写入 `SKILL.md` 的 `metadata.version`，MAJOR 跟随 specVersion |
+| 2026-12-06 | 3 | 2027.1 | 引入 skillVersion `3.1.0`：写入 `SKILL.md` 的 `version`，MAJOR 跟随 specVersion |

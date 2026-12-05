@@ -25,8 +25,9 @@
 
 `skillVersion` 使用语义化版本：MAJOR 跟随 `specVersion`（spec 4 → 4.0.0）；
 MINOR 表示同一 spec 下的行为/文案变化；PATCH 表示仅文档或本地调试修正。
-`SKILL.md` frontmatter 的 `metadata.version` 必须与本表一致；`metadata` 是
-可移植字段，不改变运行时行为。
+`SKILL.md` frontmatter 的 `version` 必须与本表一致。顶层 `version` 不是
+Claude Code/Agent Skills 的标准字段，仅作为项目内版本记录；若需可移植打包，
+应改回 `metadata.version`。
 
 `knownYear(y)`：`holidays` 或 `workdayOverrides` 中存在任意 `y` 年的日期时，
 `y` 为已知年份；否则为未知年份。

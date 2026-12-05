@@ -223,7 +223,7 @@
 | 清理与批量写入合并为一次 replace；清理失败有警告 | ✅ |
 | 用户坚持不绕过校验；未来实际到岗不自动转预到岗 | ✅ |
 | 2027 节假日数据已同步（45+4，dataVersion 2027.1） | ✅ |
-| `SKILL.md` 的 `metadata.version` 与 `rules.md` 的 skillVersion 一致（3.1.0） | ✅ |
+| `SKILL.md` 的 `version` 与 `rules.md` 的 skillVersion 一致（3.1.0） | ✅ |
 | `requirement/test-cases.json` 的 `holidayDataVersion` 仍为 2026.1，属于 requirement 元数据不一致；doc_driven 运行以 `requirement/holidays.json` 和 skill 包内 2027.1 为准 | ⚠️ 已注明 |
 | 26 条黄金用例全部通过 | ✅ |
 | 未修改 `requirement/`、其他方案目录、根约定文件 | ✅ |

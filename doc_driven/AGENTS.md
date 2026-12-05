@@ -25,7 +25,7 @@
 - 当前 skillVersion `3.1.0`、specVersion `3`、holiday dataVersion `2027.1`；
   已知年份 2026、2027，2028 及以后 `data_pending`。
 - `skillVersion` 的权威值在 `rules.md` 第 1 节，并同步到 `SKILL.md` 的
-  `metadata.version`；MAJOR 跟随 specVersion。
+  `version`；MAJOR 跟随 specVersion。
 - 读取时可能清理过期 `pre_on_site`，因此查询也可能触发一次写入。
 - 业务口径以 `references/rules.md` 为准；流程、模板、错误处理以 `SKILL.md` 为准。
   本文件只引用，不复述。
