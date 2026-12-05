@@ -9,15 +9,17 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `date` | string `YYYY-MM-DD` | 主键；`Asia/Shanghai` 日历日 |
-| `status` | enum | `on_site`（到岗）或 `leave`（请假） |
+| `status` | enum | `on_site`（到岗）/ `leave`（请假）/ `pre_on_site`（预到岗） |
 | `updated_at` | string ISO-8601 | 最后修改时间，便于排查 |
 
 约束：
 
-- 一天最多一条记录。
+- 一天最多一条记录，三种状态互斥。
 - 只能存在于工作日（按当前公休假 + 调休补班日配置判定）。
-- 未来日期仅允许 `status=leave`；不允许未来 `on_site`。
-- 到岗与请假互斥。
+- `on_site` 仅允许日期 ≤ 今天；未来 `on_site` 无效。
+- `leave` 允许过去/今天/未来，但未来月份必须年份已知。
+- `pre_on_site` 仅允许日期 ≥ 今天；日期 == 今天时必须在 15:00 前；今天 15:00 前可转为 `on_site` / `leave` 或清除；过期自动删除。
+- 年份已知：`holidays` 或 `workdayOverrides` 中出现过该年份日期；未知年份不允许记录和统计。
 
 ### 1.2 Holiday
 
@@ -42,7 +44,7 @@
 约束：
 
 - 只列调休补班日；即使落在周六/周日，也计为工作日。
-- 可标记到岗/请假，计入 W 与 A/L。
+- 可标记到岗/请假/预到岗；到岗与请假计入 W 与 A/L，预到岗不计入。
 - 与 `Holiday.date` 不得重复；冲突时视为配置错误。
 
 ### 1.4 Settings
@@ -63,9 +65,10 @@
 - `R = A / W`
 - `need = ceil(0.3 × W)`，整数实现 `(3W + 9) // 10`
 - `remain = max(0, need − A)`
-- `S`：今天（含）到月末的工作日数（含调休补班日）− 未来请假日数；仅当前月计算
+- `S`：起点到月末的工作日数（含调休补班日）− 未来请假日数；仅当前月计算。
+  - 起点 = 今天，仅当今天是工作日、今天没有实际 `on_site`/`leave`、且查询时刻 < 15:00；否则为明天。
 - `feasible = S >= remain`；仅当前月计算
-- `result_status`：`qualified` / `needs_days` / `too_late` / `no_need` / `below_target_ended` / `data_error`
+- `result_status`：`data_pending` / `data_error` / `future_month` / `qualified` / `needs_days` / `too_late` / `no_need` / `below_target_ended`
 
 月度统计输出字段统一为：`w0`、`leave_days`、`working_days`、`on_site_days`、`need`、`remain`、`rate_percent`、`remaining_workdays`、`feasible`、`result_status`、`invalid_records`。详细契约见 [conventions.md](conventions.md) 第 3 节。
 
@@ -130,6 +133,7 @@
 
 - 日期以 `YYYY-MM-DD` 字符串保存，不做时区换算。
 - 「今天」按 `Asia/Shanghai` 计算。
+- 「今天是否计入 S」按查询/打开时刻的 `Asia/Shanghai` 时间判断；PWA 在页面加载和每次用户操作时重算，不做定时轮询。
 - 一周从周日开始（仅影响日历列顺序，工作日仍为周一至周五）。
 - 月份统计按自然月（1 日至月末）。
 
@@ -143,7 +147,9 @@
 - 不自动删除用户数据。
 - 反之，若原本不可标记的日期因调休配置变成工作日，允许补录。
 
-未来 `on_site` 记录视为无效；未来 `leave` 记录有效。未来非工作日的 `leave` 同样无效。正常写入路径应拒绝未来 `on_site`。
+未来 `on_site` 记录视为无效；未来 `leave` 记录有效。未来非工作日的 `leave` 同样无效。未来 `on_site` 应改用 `pre_on_site`。
+
+过期 `pre_on_site`（日期 < 今天，或日期 == 今天且 now ≥ 15:00）自动删除，不进入 `invalid_records`。未知年份的记录无效/拒绝。
 
 ## 7. 数据量
 
