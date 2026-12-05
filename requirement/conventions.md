@@ -25,7 +25,7 @@
 | 语言 | `zh-CN` |
 | 阈值 | `0.30` |
 | Spec 版本 | `3` |
-| 节假日数据版本 | `2026.1` |
+| 节假日数据版本 | `2027.1` |
 
 环境变量（不写真实密钥）：
 
@@ -218,7 +218,7 @@ feasible = (S ≥ remain)                      # 仅当前月
 - 方案 `README.md` 记录所复制的 `dataVersion`。
 - 字段：`schemaVersion`、`dataVersion`、`updatedAt`、`timezone`、`holidays[]`、`workdayOverrides[]`。
 - 只列公休假与调休补班日；周末由程序计算。
-- 2026 数据已预置；2027 待补。
+- 2026–2027 数据已预置。
 
 ## 8. 参考伪代码
 

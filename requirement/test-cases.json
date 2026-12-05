@@ -676,9 +676,9 @@
       }
     },
     {
-      "id": "2027-01-future-month-unknown",
-      "description": "2027-01 年份未知，显示数据待补",
-      "month": "2027-01",
+      "id": "2028-01-future-month-unknown",
+      "description": "2028-01 年份未知，显示数据待补",
+      "month": "2028-01",
       "today": "2026-11-16",
       "now": "2026-11-16T10:00:00+08:00",
       "records": [],
@@ -697,14 +697,14 @@
       }
     },
     {
-      "id": "2027-01-unknown-year-mark-invalid",
-      "description": "2027 未知年份的请假记录无效",
-      "month": "2027-01",
+      "id": "2028-01-unknown-year-mark-invalid",
+      "description": "2028 未知年份的请假记录无效",
+      "month": "2028-01",
       "today": "2026-11-16",
       "now": "2026-11-16T10:00:00+08:00",
       "records": [
         {
-          "date": "2027-01-15",
+          "date": "2028-01-15",
           "status": "leave"
         }
       ],
@@ -721,7 +721,7 @@
         "result_status": "data_pending",
         "invalid_records": [
           {
-            "date": "2027-01-15",
+            "date": "2028-01-15",
             "status": "leave"
           }
         ]

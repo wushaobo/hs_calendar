@@ -79,8 +79,8 @@
 ```json
 {
   "schemaVersion": 1,
-  "dataVersion": "2026.1",
-  "updatedAt": "2026-11-14",
+  "dataVersion": "2027.1",
+  "updatedAt": "2026-12-05",
   "timezone": "Asia/Shanghai",
   "holidays": [
     { "date": "2026-10-01", "name": "国庆节" },
@@ -98,7 +98,7 @@
 | 字段 | 必填 | 说明 |
 |---|---|---|
 | `schemaVersion` | 是 | 当前为 `1`，便于后续扩展 |
-| `dataVersion` | 是 | 节假日数据版本，当前 `2026.1`；各方案复制时记录该值 |
+| `dataVersion` | 是 | 节假日数据版本，当前 `2027.1`；各方案复制时记录该值 |
 | `updatedAt` | 是 | 数据最后更新日期 `YYYY-MM-DD` |
 | `timezone` | 是 | 固定 `Asia/Shanghai` |
 | `holidays` | 是 | 公休假数组，可为空 |

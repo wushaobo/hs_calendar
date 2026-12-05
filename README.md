@@ -35,14 +35,14 @@ Agent 会通过根 `CLAUDE.md` / `AGENTS.md` 获得启动说明；也可以先�
 - [`requirement/features.md`](requirement/features.md)：功能清单与方案矩阵
 - [`requirement/journeys.md`](requirement/journeys.md)：各方案 user journey
 - [`requirement/conventions.md`](requirement/conventions.md)：命名、状态码、文案、存储、bot 命令
-- [`requirement/holidays.json`](requirement/holidays.json)：2026 公休假与调休数据
+- [`requirement/holidays.json`](requirement/holidays.json)：2026–2027 公休假与调休数据
 - [`requirement/test-cases.json`](requirement/test-cases.json)：共用黄金用例
 - [`requirement/dialogue-log.md`](requirement/dialogue-log.md)：需求讨论记录
 
 ## 当前规格
 
-- Spec 版本：`2`
-- 节假日数据版本：`2026.1`（2026 全年已预置；2027 待补）
+- Spec 版本：`3`
+- 节假日数据版本：`2027.1`（2026–2027 全年已预置）
 - 时区：`Asia/Shanghai`
 - 阈值：固定 30%
 
