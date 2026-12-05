@@ -1,4 +1,4 @@
-// 零依赖验收脚本：读取 requirement/test-cases.json 的 12 条黄金用例。
+// 零依赖验收脚本：读取 requirement/test-cases.json 的 26 条黄金用例。
 // 运行：node tools/verify-cases.mjs
 
 import { readFileSync } from 'node:fs';
@@ -7,18 +7,26 @@ import {
   formatMonthTitle,
   monthBounds,
   monthGrid,
+  nowInShanghai,
   todayInShanghai,
   weekdayMon0,
 } from '../public/js/dates.js';
 import {
   buildCalendarIndex,
   calcRatePercent,
+  collectExpiredPreOnSite,
   computeMonthStats,
+  isKnownYear,
+  isWorkday,
   validateMarkInput,
+  workdaysOfMonth,
 } from '../public/js/stats.js';
 
 const suite = JSON.parse(
   readFileSync(new URL('../../requirement/test-cases.json', import.meta.url), 'utf8'),
+);
+const publicHolidays = JSON.parse(
+  readFileSync(new URL('../public/data/holidays.json', import.meta.url), 'utf8'),
 );
 
 function deepEqual(actual, expected) {
@@ -52,16 +60,23 @@ function check(label, condition, detail = '') {
 }
 
 const cal = buildCalendarIndex(suite.calendar);
+const cal2027 = buildCalendarIndex(publicHolidays);
 
 console.log(`黄金用例（${suite.cases.length} 条）`);
 for (const testCase of suite.cases) {
   const actual = computeMonthStats({
     month: testCase.month,
-    today: testCase.today,
+    now: testCase.now,
     records: testCase.records,
     cal,
   });
+  const current = nowInShanghai(testCase.now);
   const mismatches = [];
+  if (!current || current.date !== testCase.today) {
+    mismatches.push(
+      `now: expected today ${testCase.today} got ${JSON.stringify(current?.date)}`,
+    );
+  }
   for (const key of Object.keys(testCase.expected)) {
     if (!actual || !deepEqual(actual[key], testCase.expected[key])) {
       mismatches.push(
@@ -78,6 +93,17 @@ check('addMonths 跨年 -1', addMonths('2026-01', -1) === '2025-12');
 check(
   'todayInShanghai 按 Asia/Shanghai',
   todayInShanghai(new Date('2026-11-15T16:30:00Z')) === '2026-11-16',
+);
+check(
+  'nowInShanghai 午夜为 00:00',
+  nowInShanghai('2026-11-15T16:00:00Z')?.date === '2026-11-16' &&
+    nowInShanghai('2026-11-15T16:00:00Z')?.hour === 0 &&
+    nowInShanghai('2026-11-15T16:00:00Z')?.minutes === 0,
+);
+check(
+  'nowInShanghai 15:00 边界为 900 分钟',
+  nowInShanghai('2026-11-16T15:00:00+08:00')?.minutes === 900 &&
+    nowInShanghai('2026-11-16T14:59:00+08:00')?.minutes === 899,
 );
 check('calcRatePercent 31.25 半向上', calcRatePercent(5, 16) === 31.3);
 check('calcRatePercent 21.0526 半向上', calcRatePercent(4, 19) === 21.1);
@@ -120,23 +146,37 @@ check(
 
 const futureStats = computeMonthStats({
   month: '2026-12',
-  today: '2026-11-16',
+  now: '2026-11-16T10:00:00+08:00',
   records: [],
   cal,
 });
-check('未来月返回 null', futureStats === null);
+check(
+  '未来月返回 future_month',
+  futureStats.result_status === 'future_month' &&
+    futureStats.w0 === 23 &&
+    futureStats.working_days === 23 &&
+    futureStats.on_site_days === 0 &&
+    futureStats.need === null &&
+    futureStats.remain === null &&
+    futureStats.rate_percent === null &&
+    futureStats.remaining_workdays === null &&
+    futureStats.feasible === null,
+);
 
 const futureWeekend = validateMarkInput({
   date: '2026-11-21',
   status: 'on_site',
-  today: '2026-11-16',
+  now: '2026-11-16T10:00:00+08:00',
   cal,
 });
-check('未来周末优先报未来日期', futureWeekend.ok === false && futureWeekend.code === 'future');
+check(
+  '未来周末到岗优先报未来日期',
+  futureWeekend.ok === false && futureWeekend.code === 'future',
+);
 
 const futureRecord = computeMonthStats({
   month: '2026-11',
-  today: '2026-11-16',
+  now: '2026-11-16T10:00:00+08:00',
   records: [{ date: '2026-11-20', status: 'on_site' }],
   cal,
 });
@@ -148,7 +188,7 @@ check(
 
 const futureLeaveStats = computeMonthStats({
   month: '2026-11',
-  today: '2026-11-16',
+  now: '2026-11-16T10:00:00+08:00',
   records: [{ date: '2026-11-20', status: 'leave' }],
   cal,
 });
@@ -169,7 +209,7 @@ check(
 const futureLeaveInput = validateMarkInput({
   date: '2026-11-20',
   status: 'leave',
-  today: '2026-11-16',
+  now: '2026-11-16T10:00:00+08:00',
   cal,
 });
 check('未来工作日允许请假', futureLeaveInput.ok === true);
@@ -177,7 +217,7 @@ check('未来工作日允许请假', futureLeaveInput.ok === true);
 const futureOnSiteInput = validateMarkInput({
   date: '2026-11-20',
   status: 'on_site',
-  today: '2026-11-16',
+  now: '2026-11-16T10:00:00+08:00',
   cal,
 });
 check(
@@ -188,7 +228,7 @@ check(
 const futureWeekendLeave = validateMarkInput({
   date: '2026-11-21',
   status: 'leave',
-  today: '2026-11-16',
+  now: '2026-11-16T10:00:00+08:00',
   cal,
 });
 check(
@@ -199,17 +239,151 @@ check(
 const futureMonthLeave = validateMarkInput({
   date: '2026-12-01',
   status: 'leave',
-  today: '2026-11-16',
+  now: '2026-11-16T10:00:00+08:00',
+  cal,
+});
+check('已知年份未来月允许请假', futureMonthLeave.ok === true);
+
+const futureMonthUnknown = validateMarkInput({
+  date: '2028-01-15',
+  status: 'leave',
+  now: '2026-11-16T10:00:00+08:00',
   cal,
 });
 check(
-  '未来月份仍拒绝请假',
-  futureMonthLeave.ok === false && futureMonthLeave.code === 'future',
+  '未知年份拒绝记录',
+  futureMonthUnknown.ok === false && futureMonthUnknown.code === 'data_pending',
+);
+
+const preOnSiteFutureInput = validateMarkInput({
+  date: '2026-11-20',
+  status: 'pre_on_site',
+  now: '2026-11-16T10:00:00+08:00',
+  cal,
+});
+check('未来工作日允许预到岗', preOnSiteFutureInput.ok === true);
+
+const preOnSiteTodayBefore = validateMarkInput({
+  date: '2026-11-16',
+  status: 'pre_on_site',
+  now: '2026-11-16T14:59:00+08:00',
+  cal,
+});
+check('今天 15:00 前允许预到岗', preOnSiteTodayBefore.ok === true);
+
+const preOnSiteTodayAt15 = validateMarkInput({
+  date: '2026-11-16',
+  status: 'pre_on_site',
+  now: '2026-11-16T15:00:00+08:00',
+  cal,
+});
+check(
+  '今天 15:00 预到岗过期',
+  preOnSiteTodayAt15.ok === false && preOnSiteTodayAt15.code === 'expired',
+);
+
+const preOnSitePast = validateMarkInput({
+  date: '2026-11-13',
+  status: 'pre_on_site',
+  now: '2026-11-16T10:00:00+08:00',
+  cal,
+});
+check(
+  '过去预到岗过期',
+  preOnSitePast.ok === false && preOnSitePast.code === 'expired',
+);
+
+const preOnSitePastNonWorkday = validateMarkInput({
+  date: '2026-11-14',
+  status: 'pre_on_site',
+  now: '2026-11-16T10:00:00+08:00',
+  cal,
+});
+check(
+  '非工作日预到岗按失效记录处理',
+  preOnSitePastNonWorkday.ok === false && preOnSitePastNonWorkday.code === 'non_workday',
+);
+
+const preOnSiteUnknown = validateMarkInput({
+  date: '2028-01-15',
+  status: 'pre_on_site',
+  now: '2026-11-16T10:00:00+08:00',
+  cal,
+});
+check(
+  '未知年份拒绝预到岗',
+  preOnSiteUnknown.ok === false && preOnSiteUnknown.code === 'data_pending',
+);
+
+const expiredAt16 = collectExpiredPreOnSite(
+  [
+    { date: '2026-11-13', status: 'pre_on_site' },
+    { date: '2026-11-14', status: 'pre_on_site' },
+    { date: '2026-11-16', status: 'pre_on_site' },
+    { date: '2026-11-20', status: 'pre_on_site' },
+    { date: '2028-01-15', status: 'pre_on_site' },
+  ],
+  { now: '2026-11-16T16:00:00+08:00', cal },
+);
+check(
+  '过期预到岗只清理已知年份工作日',
+  deepEqual(expiredAt16, ['2026-11-13', '2026-11-16']),
+);
+
+const expiredAt10 = collectExpiredPreOnSite(
+  [{ date: '2026-11-16', status: 'pre_on_site' }],
+  { now: '2026-11-16T10:00:00+08:00', cal },
+);
+check('今天 15:00 前不清理预到岗', expiredAt10.length === 0);
+
+const futureOnSitePreStat = computeMonthStats({
+  month: '2026-12',
+  now: '2026-11-16T10:00:00+08:00',
+  records: [
+    { date: '2026-12-15', status: 'on_site' },
+    { date: '2026-12-16', status: 'pre_on_site' },
+    { date: '2026-12-17', status: 'leave' },
+    { date: '2026-12-18', status: 'leave' },
+  ],
+  cal,
+});
+check(
+  '未来月 on_site 无效、leave 计入、pre 不计',
+  futureOnSitePreStat.result_status === 'future_month' &&
+    futureOnSitePreStat.w0 === 23 &&
+    futureOnSitePreStat.leave_days === 2 &&
+    futureOnSitePreStat.working_days === 21 &&
+    futureOnSitePreStat.on_site_days === 0 &&
+    deepEqual(futureOnSitePreStat.invalid_records, [
+      { date: '2026-12-15', status: 'on_site' },
+    ]),
+);
+
+// 未来月 W=0 仍应为 future_month，而不是 no_need。
+const allDecHolidays = [];
+for (let d = 1; d <= 31; d += 1) {
+  const date = `2026-12-${String(d).padStart(2, '0')}`;
+  if (weekdayMon0(date) <= 4) allDecHolidays.push({ date, name: '整月假' });
+}
+const allDecCal = buildCalendarIndex({ holidays: allDecHolidays, workdayOverrides: [] });
+const allDecStats = computeMonthStats({
+  month: '2026-12',
+  now: '2026-11-16T10:00:00+08:00',
+  records: [],
+  cal: allDecCal,
+});
+check(
+  '未来月 W=0 仍 future_month',
+  allDecStats.result_status === 'future_month' &&
+    allDecStats.w0 === 0 &&
+    allDecStats.working_days === 0 &&
+    allDecStats.need === null &&
+    allDecStats.remain === null,
 );
 
 const holidayRecord = computeMonthStats({
   month: '2026-10',
-  today: '2026-11-16',
+  now: '2026-11-16T10:00:00+08:00',
   records: [{ date: '2026-10-01', status: 'on_site' }],
   cal,
 });
@@ -221,7 +395,7 @@ check(
 
 const historicalQualified = computeMonthStats({
   month: '2026-10',
-  today: '2026-11-16',
+  now: '2026-11-16T10:00:00+08:00',
   records: ['2026-10-08', '2026-10-09', '2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15'].map(
     (date) => ({ date, status: 'on_site' }),
   ),
@@ -236,7 +410,7 @@ check(
 
 const duplicateRecord = computeMonthStats({
   month: '2026-11',
-  today: '2026-11-16',
+  now: '2026-11-16T10:00:00+08:00',
   records: [
     { date: '2026-11-02', status: 'leave' },
     { date: '2026-11-02', status: 'on_site' },
@@ -257,7 +431,7 @@ for (let d = 1; d <= 31; d += 1) {
 const noWorkdayCal = buildCalendarIndex({ holidays: noWorkdayHolidays, workdayOverrides: [] });
 const noWorkdayStats = computeMonthStats({
   month: '2026-03',
-  today: '2026-03-31',
+  now: '2026-03-31T10:00:00+08:00',
   records: [],
   cal: noWorkdayCal,
 });
@@ -267,6 +441,62 @@ check(
     noWorkdayStats.working_days === 0 &&
     noWorkdayStats.rate_percent === null &&
     noWorkdayStats.result_status === 'no_need',
+);
+
+// 2027 数据：test-cases 内嵌 calendar 只有 2026，必须用 PWA 实际打包的 holidays.json。
+check('PWA holidays dataVersion 2027.1', publicHolidays.dataVersion === '2027.1');
+check('PWA holidays 含 2027 已知年份', isKnownYear(cal2027, 2027));
+check(
+  '2027-01 / 2027-02 W0',
+  workdaysOfMonth('2027-01', cal2027).length === 21 &&
+    workdaysOfMonth('2027-02', cal2027).length === 15,
+);
+check(
+  '2027 调休补班日可标记',
+  isWorkday('2027-01-31', cal2027) &&
+    isWorkday('2027-02-14', cal2027) &&
+    validateMarkInput({
+      date: '2027-01-31',
+      status: 'leave',
+      now: '2026-11-16T10:00:00+08:00',
+      cal: cal2027,
+    }).ok === true,
+);
+const jan2027Stats = computeMonthStats({
+  month: '2027-01',
+  now: '2026-11-16T10:00:00+08:00',
+  records: [],
+  cal: cal2027,
+});
+check(
+  '2027-01 为已知未来月',
+  jan2027Stats.result_status === 'future_month' &&
+    jan2027Stats.w0 === 21 &&
+    jan2027Stats.working_days === 21,
+);
+check(
+  '2027 未来日期可预标记 leave/pre',
+  validateMarkInput({
+    date: '2027-01-05',
+    status: 'leave',
+    now: '2026-11-16T10:00:00+08:00',
+    cal: cal2027,
+  }).ok === true &&
+    validateMarkInput({
+      date: '2027-01-05',
+      status: 'pre_on_site',
+      now: '2026-11-16T10:00:00+08:00',
+      cal: cal2027,
+    }).ok === true,
+);
+check(
+  '2028 仍为未知年份',
+  validateMarkInput({
+    date: '2028-01-15',
+    status: 'leave',
+    now: '2026-11-16T10:00:00+08:00',
+    cal: cal2027,
+  }).code === 'data_pending',
 );
 
 if (failures.length > 0) {

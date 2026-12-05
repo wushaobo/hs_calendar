@@ -153,20 +153,51 @@ export function formatWeekdayCn(dateStr) {
   return weekday === null ? '' : WEEKDAY_NAMES[weekday];
 }
 
-export function todayInShanghai(now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now);
+let shanghaiFormatter = null;
+
+function getShanghaiFormatter() {
+  if (!shanghaiFormatter) {
+    shanghaiFormatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: TIMEZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+  }
+  return shanghaiFormatter;
+}
+
+// 返回 Asia/Shanghai 的日历日与当天分钟数；15:00 判定统一用 minutes。
+export function nowInShanghai(now = new Date()) {
+  const instant = now instanceof Date ? now : new Date(now);
+  if (Number.isNaN(instant.getTime())) return null;
+  const parts = getShanghaiFormatter().formatToParts(instant);
   const values = {};
   for (const part of parts) {
     if (part.type !== 'literal') values[part.type] = part.value;
   }
-  return `${values.year}-${values.month}-${values.day}`;
+  const hour = Number(values.hour) % 24;
+  const minute = Number(values.minute);
+  return {
+    date: `${values.year}-${values.month}-${values.day}`,
+    hour,
+    minute,
+    minutes: hour * 60 + minute,
+  };
+}
+
+export function todayInShanghai(now = new Date()) {
+  const parts = nowInShanghai(now);
+  return parts ? parts.date : '';
 }
 
 export function nowIso() {
   return new Date().toISOString();
+}
+
+export function nowMs() {
+  return Date.now();
 }

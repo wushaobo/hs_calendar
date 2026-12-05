@@ -11,12 +11,18 @@ import {
   monthKeyOf,
   monthKind,
   nowIso,
+  nowInShanghai,
+  nowMs,
   todayInShanghai,
 } from './dates.js';
 import {
   buildCalendarIndex,
+  calcNeed,
+  collectExpiredPreOnSite,
   computeMonthStats,
+  isKnownYear,
   isWorkday,
+  PRE_ON_SITE_CUTOFF_MINUTES,
   validateMarkInput,
 } from './stats.js';
 import {
@@ -50,7 +56,9 @@ const els = {
 };
 
 const state = {
+  now: nowIso(),
   today: todayInShanghai(),
+  nowMinutes: 0,
   viewMonth: null,
   cal: null,
   records: new Map(),
@@ -64,35 +72,118 @@ const state = {
 let booting = false;
 let timersStarted = false;
 let swStarted = false;
+let swRegistration = null;
+let hasController = Boolean(navigator.serviceWorker?.controller);
+let updatePending = false;
+let updatePromptActive = false;
 let toastTimer = null;
 let suppressClickUntil = 0;
 let touchStart = null;
 
 function isValidStatus(status) {
-  return status === 'on_site' || status === 'leave';
+  return status === 'on_site' || status === 'leave' || status === 'pre_on_site';
 }
 
 function statusText(status) {
   if (status === 'on_site') return '到岗';
   if (status === 'leave') return '请假';
+  if (status === 'pre_on_site') return '预到岗';
   return String(status ?? '未知');
 }
 
+function renderUpdatePrompt() {
+  els.toast.replaceChildren();
+  els.toast.append(document.createTextNode('新版本已就绪，下次启动生效。或'));
+  const link = document.createElement('button');
+  link.type = 'button';
+  link.className = 'toast-link';
+  link.textContent = '立即生效';
+  link.addEventListener('click', () => {
+    updatePending = false;
+    updatePromptActive = false;
+    window.location.reload();
+  });
+  els.toast.append(link, document.createTextNode('？'));
+  els.toast.hidden = false;
+  els.toast.classList.add('is-update');
+}
+
+function showUpdatePrompt() {
+  updatePromptActive = true;
+  if (toastTimer) {
+    window.clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  renderUpdatePrompt();
+}
+
 function showToast(message) {
+  const restoreUpdate = updatePending && updatePromptActive;
+  if (toastTimer) {
+    window.clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  els.toast.classList.remove('is-update');
   els.toast.textContent = message;
   els.toast.hidden = false;
-  if (toastTimer) window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
-    els.toast.hidden = true;
     toastTimer = null;
+    if (restoreUpdate && updatePending) {
+      updatePromptActive = true;
+      renderUpdatePrompt();
+    } else {
+      els.toast.hidden = true;
+    }
   }, 2000);
 }
 
 function hideToast() {
-  els.toast.hidden = true;
   if (toastTimer) {
     window.clearTimeout(toastTimer);
     toastTimer = null;
+  }
+  if (updatePending) {
+    showUpdatePrompt();
+    return;
+  }
+  updatePromptActive = false;
+  els.toast.classList.remove('is-update');
+  els.toast.hidden = true;
+}
+
+function isExpiredPre(record) {
+  if (!record || record.status !== 'pre_on_site' || !state.cal) return false;
+  if (!isKnownYear(state.cal, record.date.slice(0, 4))) return false;
+  if (!isWorkday(record.date, state.cal)) return false;
+  return (
+    record.date < state.today ||
+    (record.date === state.today && state.nowMinutes >= PRE_ON_SITE_CUTOFF_MINUTES)
+  );
+}
+
+function activeRecord(record) {
+  return isExpiredPre(record) ? null : record;
+}
+
+async function refreshNowAndSweep() {
+  state.now = nowIso();
+  const parts = nowInShanghai(state.now);
+  if (!parts) return;
+  state.today = parts.date;
+  state.nowMinutes = parts.minutes;
+  if (!state.cal) return;
+
+  const expiredDates = collectExpiredPreOnSite(Array.from(state.records.values()), {
+    now: state.now,
+    cal: state.cal,
+  });
+  for (const date of expiredDates) {
+    try {
+      await deleteRecord(date);
+      state.records.delete(date);
+    } catch (error) {
+      console.warn('清理过期预到岗失败', error);
+    }
   }
 }
 
@@ -127,7 +218,7 @@ function renderHeader() {
     !state.cal.dataYears.has(year);
   els.dataWarning.hidden = !showWarning;
   els.dataWarning.title = showWarning
-    ? '该年份节假日数据待补，暂按周一至周五计算'
+    ? '该年份节假日数据待补，暂不可标记'
     : '';
 }
 
@@ -154,14 +245,24 @@ function renderStats() {
     return;
   }
 
-  if (monthKind(state.viewMonth, state.today) === 'future') {
-    els.statsLine1.textContent = '未来月份，暂不可记录';
-    return;
-  }
-
   const stats = state.stats;
   if (!stats) {
     els.statsLine1.textContent = '暂无数据';
+    return;
+  }
+
+  if (stats.result_status === 'data_pending') {
+    els.statsLine1.textContent = '数据待补';
+    els.statsLine2.textContent = '该年份节假日数据待补，暂不可查看工作日或预标记';
+    els.statsLine2.hidden = false;
+    return;
+  }
+
+  if (stats.result_status === 'future_month') {
+    const need = calcNeed(stats.working_days);
+    els.statsLine1.textContent = `未来月份 / 达标需 ${need} 天`;
+    els.statsLine2.textContent = `工作日共 ${stats.working_days} 天`;
+    els.statsLine2.hidden = false;
     return;
   }
 
@@ -216,25 +317,10 @@ function renderStats() {
 }
 
 function collectInvalidRecords() {
-  if (state.stats) return state.stats.invalid_records;
-  if (!state.cal || !isMonthKey(state.viewMonth)) return [];
-  if (monthKind(state.viewMonth, state.today) !== 'future') return [];
-
-  return Array.from(state.records.values())
-    .filter(
-      (record) =>
-        record &&
-        typeof record.date === 'string' &&
-        record.date.startsWith(`${state.viewMonth}-`),
-    )
-    .filter(
-      (record) =>
-        !isValidStatus(record.status) ||
-        record.date > state.today ||
-        !isWorkday(record.date, state.cal),
-    )
-    .map((record) => ({ date: record.date, status: record.status }))
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  if (state.stats && Array.isArray(state.stats.invalid_records)) {
+    return state.stats.invalid_records;
+  }
+  return [];
 }
 
 function renderCalendar() {
@@ -254,6 +340,7 @@ function renderCalendar() {
   els.calendar.dataset.rows = String(grid.rows);
   const invalidDates = new Set(state.invalidRecords.map((item) => item.date));
   const monthNumber = Number(state.viewMonth.slice(5, 7));
+  const yearKnown = isKnownYear(state.cal, state.viewMonth.slice(0, 4));
 
   for (const date of grid.cells) {
     if (!date) {
@@ -269,17 +356,22 @@ function renderCalendar() {
     button.className = 'day-cell';
     button.dataset.date = date;
 
-    const holiday = state.cal.holidayMap.get(date) || '';
-    const isOverride = state.cal.overrideSet.has(date);
-    const record = state.records.get(date);
+    const holiday = yearKnown ? state.cal.holidayMap.get(date) || '' : '';
+    const isOverride = yearKnown && state.cal.overrideSet.has(date);
+    const record = activeRecord(state.records.get(date));
     const invalid = invalidDates.has(date);
 
-    if (isOverride) button.classList.add('is-override');
-    else if (holiday) button.classList.add('is-holiday');
-    else if (isWeekend(date)) button.classList.add('is-weekend');
+    if (yearKnown) {
+      if (isOverride) button.classList.add('is-override');
+      else if (holiday) button.classList.add('is-holiday');
+      else if (isWeekend(date)) button.classList.add('is-weekend');
 
-    if (record && record.status === 'on_site') button.classList.add('is-on-site');
-    else if (record && record.status === 'leave') button.classList.add('is-leave');
+      if (record && record.status === 'on_site') button.classList.add('is-on-site');
+      else if (record && record.status === 'leave') button.classList.add('is-leave');
+      else if (record && record.status === 'pre_on_site') button.classList.add('is-pre-on-site');
+    } else {
+      button.classList.add('is-data-pending');
+    }
 
     if (date === state.today) button.classList.add('is-today');
     if (invalid) button.classList.add('is-invalid');
@@ -289,16 +381,21 @@ function renderCalendar() {
     dayNumber.textContent = String(Number(date.slice(8, 10)));
     button.append(dayNumber);
 
-    if (record && record.status === 'on_site') {
+    if (yearKnown && record && record.status === 'on_site') {
       const check = document.createElement('span');
       check.className = 'mark-check';
       button.append(check);
-    } else if (record && record.status === 'leave') {
+    } else if (yearKnown && record && record.status === 'leave') {
       const sub = document.createElement('span');
       sub.className = 'day-sub';
       sub.textContent = '假';
       button.append(sub);
-    } else if (holiday) {
+    } else if (yearKnown && record && record.status === 'pre_on_site') {
+      const sub = document.createElement('span');
+      sub.className = 'day-sub';
+      sub.textContent = '预';
+      button.append(sub);
+    } else if (yearKnown && holiday) {
       const sub = document.createElement('span');
       sub.className = 'day-sub';
       sub.textContent = holiday || '休';
@@ -316,10 +413,15 @@ function renderCalendar() {
       `${monthNumber}月${Number(date.slice(8, 10))}日`,
       formatWeekdayCn(date),
     ];
-    if (holiday) labelParts.push(holiday || '公休假');
-    if (isOverride) labelParts.push('调休补班');
-    if (record) {
-      labelParts.push(`${statusText(record.status)}${invalid ? '，已失效' : ''}`);
+    if (!yearKnown) {
+      labelParts.push('数据待补');
+      if (record) labelParts.push(`${statusText(record.status)}，已失效`);
+    } else {
+      if (holiday) labelParts.push(holiday || '公休假');
+      if (isOverride) labelParts.push('调休补班');
+      if (record) {
+        labelParts.push(`${statusText(record.status)}${invalid ? '，已失效' : ''}`);
+      }
     }
     if (date === state.today) labelParts.push('今天');
     button.setAttribute('aria-label', labelParts.join('，'));
@@ -340,10 +442,18 @@ function renderNotice() {
 }
 
 function renderAll() {
+  const now = nowIso();
+  const parts = nowInShanghai(now);
+  if (parts) {
+    state.now = now;
+    state.today = parts.date;
+    state.nowMinutes = parts.minutes;
+  }
+
   if (state.bootState === 'ready' && state.cal && isMonthKey(state.viewMonth)) {
     state.stats = computeMonthStats({
       month: state.viewMonth,
-      today: state.today,
+      now: state.now,
       records: Array.from(state.records.values()),
       cal: state.cal,
     });
@@ -379,7 +489,7 @@ function closeSheets() {
 }
 
 function openActionSheet(date, mode = 'normal') {
-  const record = state.records.get(date);
+  const record = activeRecord(state.records.get(date));
   const isInvalid = mode === 'invalid';
   const isFuture = mode === 'future';
   state.selectedDate = date;
@@ -389,8 +499,8 @@ function openActionSheet(date, mode = 'normal') {
     els.sheetSubtitle.textContent = `当前：${statusText(record.status)}（已失效，不计入统计）`;
   } else if (isFuture) {
     els.sheetSubtitle.textContent = record
-      ? `未来工作日仅可标记请假 · 当前：${statusText(record.status)}`
-      : '未来工作日仅可标记请假';
+      ? `未来工作日可预到岗或请假 · 当前：${statusText(record.status)}`
+      : '未来工作日可预到岗或请假';
   } else if (record) {
     els.sheetSubtitle.textContent = `当前：${statusText(record.status)}`;
   } else {
@@ -401,14 +511,12 @@ function openActionSheet(date, mode = 'normal') {
   els.actionSheet.classList.toggle('is-future-only', isFuture);
   for (const button of els.actionButtons) {
     const action = button.dataset.action;
-    const current =
-      !isInvalid &&
-      Boolean(record) &&
-      action === record.status &&
-      (!isFuture || action === 'leave');
+    const current = !isInvalid && Boolean(record) && action === record.status;
     button.classList.toggle('is-current', current);
     if (action === 'on_site') {
       button.hidden = isInvalid || isFuture;
+    } else if (action === 'pre_on_site') {
+      button.hidden = isInvalid || !isFuture;
     } else if (action === 'leave') {
       button.hidden = isInvalid;
     } else {
@@ -419,55 +527,45 @@ function openActionSheet(date, mode = 'normal') {
   showSheet('action');
 }
 
-function handleDateClick(date) {
-  if (Date.now() < suppressClickUntil) return;
+async function handleDateClick(date) {
+  if (nowMs() < suppressClickUntil) return;
   if (state.bootState !== 'ready' || !state.cal) return;
 
-  const today = todayInShanghai();
-  if (today !== state.today) {
-    state.today = today;
-    renderAll();
+  await refreshNowAndSweep();
+  renderAll();
+
+  if (!isKnownYear(state.cal, date.slice(0, 4))) {
+    showToast('该年份节假日数据待补，暂不可查看工作日或预标记');
+    return;
   }
 
-  const record = state.records.get(date);
-  const future = date > state.today;
-  const currentMonth = state.viewMonth === monthKeyOf(state.today);
-  const futureMonth = monthKind(state.viewMonth, state.today) === 'future';
+  const record = activeRecord(state.records.get(date));
   const workday = isWorkday(date, state.cal);
+  const future = date > state.today;
   const recordInvalid =
     Boolean(record) &&
-    (futureMonth ||
+    (!isValidStatus(record.status) ||
       !workday ||
-      !isValidStatus(record.status) ||
-      (future && record.status !== 'leave'));
+      (record.status === 'on_site' && future));
 
   if (recordInvalid) {
     openActionSheet(date, 'invalid');
     return;
   }
-  if (workday && !future) {
-    openActionSheet(date, 'normal');
+  if (!workday) {
+    showToast('非工作日不可记录');
     return;
   }
-  if (future && currentMonth && workday) {
-    openActionSheet(date, 'future');
-    return;
-  }
-  if (future && !currentMonth) {
-    showToast('未来日期不可记录');
-    return;
-  }
-  showToast('非工作日不可记录');
+  openActionSheet(date, future ? 'future' : 'normal');
 }
 
 async function commitStatus(date, status) {
   if (!isValidStatus(status) || !state.cal) return;
 
-  const today = todayInShanghai();
-  const validation = validateMarkInput({ date, status, today, cal: state.cal });
+  await refreshNowAndSweep();
+  const validation = validateMarkInput({ date, status, now: state.now, cal: state.cal });
   if (!validation.ok) {
     showToast(validation.message);
-    state.today = today;
     closeSheets();
     renderAll();
     return;
@@ -477,7 +575,6 @@ async function commitStatus(date, status) {
   try {
     await putRecord(record);
     state.records.set(date, record);
-    state.today = today;
     closeSheets();
     renderAll();
     hideToast();
@@ -488,6 +585,7 @@ async function commitStatus(date, status) {
 }
 
 async function clearSelected(date) {
+  await refreshNowAndSweep();
   const record = state.records.get(date);
   if (!record) {
     closeSheets();
@@ -533,6 +631,7 @@ function openInvalidSheet() {
 
 async function clearInvalidRecord(date) {
   try {
+    await refreshNowAndSweep();
     await deleteRecord(date);
     state.records.delete(date);
     renderAll();
@@ -548,10 +647,11 @@ async function clearInvalidRecord(date) {
   }
 }
 
-function navigateMonth(delta) {
+async function navigateMonth(delta) {
   if (state.bootState !== 'ready') return;
   const next = addMonths(state.viewMonth, delta);
   if (!next) return;
+  await refreshNowAndSweep();
   state.viewMonth = next;
   closeSheets();
   renderAll();
@@ -564,6 +664,7 @@ async function reloadRecords() {
       .filter((record) => record && typeof record.date === 'string')
       .map((record) => [record.date, record]),
   );
+  await refreshNowAndSweep();
   renderAll();
 }
 
@@ -589,7 +690,7 @@ function setupSwipe() {
       const dy = touch.clientY - touchStart.y;
       touchStart = null;
       if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-        suppressClickUntil = Date.now() + 350;
+        suppressClickUntil = nowMs() + 350;
         navigateMonth(dx < 0 ? 1 : -1);
       }
     },
@@ -633,20 +734,14 @@ function startTimers() {
   if (timersStarted) return;
   timersStarted = true;
 
-  window.setInterval(() => {
-    const today = todayInShanghai();
-    if (today !== state.today) {
-      state.today = today;
-      renderAll();
-    }
-  }, 60000);
-
+  // 不做定时轮询；只在恢复可见时刷新一次 now、记录与过期预到岗。
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
     if (state.bootState !== 'ready') return;
-    const today = todayInShanghai();
-    if (today !== state.today) state.today = today;
     reloadRecords().catch((error) => console.warn('刷新记录失败', error));
+    if (swRegistration) {
+      swRegistration.update().catch((error) => console.warn('检查更新失败', error));
+    }
   });
 }
 
@@ -662,21 +757,20 @@ function registerServiceWorker() {
     location.hostname === '[::1]';
   if (!secure) return;
 
-  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hasController) {
+      hasController = true;
+      return;
+    }
+    updatePending = true;
+    showUpdatePrompt();
+  });
 
   navigator.serviceWorker
     .register('./sw.js', { scope: './', updateViaCache: 'none' })
     .then((registration) => {
+      swRegistration = registration;
       registration.update().catch(() => {});
-      registration.addEventListener('updatefound', () => {
-        const worker = registration.installing;
-        if (!worker) return;
-        worker.addEventListener('statechange', () => {
-          if (worker.state === 'installed' && hadController) {
-            showToast('新版本已就绪，下次打开生效');
-          }
-        });
-      });
     })
     .catch((error) => console.warn('Service Worker 注册失败', error));
 }
@@ -719,7 +813,7 @@ async function boot() {
         .filter((record) => record && typeof record.date === 'string')
         .map((record) => [record.date, record]),
     );
-    state.today = todayInShanghai();
+    await refreshNowAndSweep();
     if (!isMonthKey(state.viewMonth)) {
       state.viewMonth = monthKeyOf(state.today);
     }
