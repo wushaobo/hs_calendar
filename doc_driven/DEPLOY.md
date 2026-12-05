@@ -7,11 +7,17 @@
 
 | 项 | 值 |
 |---|---|
+| skillVersion | `3.1.0` |
 | specVersion | `3` |
 | holiday dataVersion | `2027.1` |
 | 时区 | `Asia/Shanghai` |
 | skill 包 | `hs-calendar/{SKILL.md,references/rules.md,data/holidays.json}` |
 | 记录文件 | `hs-calendar-records.csv`（不在 skill 包内） |
+
+`skillVersion` 记录在 `SKILL.md` frontmatter 的 `version`，权威值见
+`references/rules.md` 第 1 节；`specVersion` 与 `holiday dataVersion` 是另外两个
+独立版本。顶层 `version` 不是 Claude Code/Agent Skills 的标准字段，仅作项目内
+版本记录。
 
 不要只部署 `SKILL.md`；`references/rules.md` 和 `data/holidays.json` 必须一起带上。
 
@@ -144,7 +150,8 @@ find . -name hs-calendar-records.csv -not -path './.git/*'
 
 - 源包 `doc_driven/hs-calendar/` 是唯一交付源；本地副本仅用于测试。
 - 本地改文案后，先用 skill 测试；确认后把改动同步回源包，并重跑 26 条黄金用例。
-- 源包和副本不会自动同步；不要只改一边。
+- 源包和副本不会自动同步；不要只改一边。同步时检查 `SKILL.md` 的
+  `version` 与 `rules.md` 的 `skillVersion` 一致。
 - 本地副本和 test-data 不提交；提交前运行 `git status --short`，确认没有仓库根
   `test-data/`；不要执行 `git add .claude`。
 
