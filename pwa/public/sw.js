@@ -1,5 +1,5 @@
 // 应用壳预缓存。修改任何静态资源后，必须递增 CACHE 版本。
-const CACHE = 'hs-calendar-v5';
+const CACHE = 'hs-calendar-v7';
 
 const APP_SHELL = [
   './',

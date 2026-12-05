@@ -7,6 +7,9 @@
   --green: #2f7d5c;
   --green-dark: #1f5f45;
   --green-soft: #dff1e7;
+  --pre-fill: rgba(47, 125, 92, 0.25);
+  --pre-border: var(--green);
+  --today-border: rgba(0, 0, 0, 0.75);
   --orange: #b45f06;
   --orange-soft: #fdebd8;
   --red: #c62828;
@@ -274,16 +277,31 @@ button {
   color: #fff;
 }
 
+.day-cell.is-pre-on-site {
+  background: var(--pre-fill);
+  color: var(--green-dark);
+  box-shadow: inset 0 0 0 2px var(--pre-border);
+}
+
+.day-cell.is-pre-on-site .day-sub {
+  font-weight: 700;
+}
+
 .day-cell.is-leave {
   background: var(--orange);
   color: #fff;
+}
+
+.day-cell.is-data-pending {
+  background: #f1f3f0;
+  color: var(--muted);
 }
 
 .day-cell.is-today::after {
   content: "";
   position: absolute;
   inset: 1px;
-  border: 2px solid var(--green);
+  border: 2px solid var(--today-border);
   border-radius: 8px;
   pointer-events: none;
 }
@@ -402,10 +420,6 @@ button {
   margin-top: 14px;
 }
 
-.action-sheet.is-future-only .sheet-actions {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 .action-sheet.is-invalid-only .sheet-actions {
   grid-template-columns: 1fr;
 }
@@ -428,6 +442,11 @@ button {
 .action-leave {
   background: var(--orange-soft);
   color: var(--orange);
+}
+
+.action-pre-on-site {
+  background: var(--pre-fill);
+  color: var(--green-dark);
 }
 
 .action-clear {
