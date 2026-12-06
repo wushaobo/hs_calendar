@@ -16,7 +16,7 @@
 
 | 项 | 值 |
 |---|---|
-| skillVersion | `3.1.0` |
+| skillVersion | `3.2.0` |
 | specVersion | `3` |
 | holiday dataVersion | `2027.1` |
 | 已知年份 | 由数据推导，当前 `2026`、`2027` |
@@ -75,8 +75,8 @@ skill 包的节假日版本与规则记录不一致。
 | `data_error` | `L > W0` | 数据异常，请检查请假记录 |
 | `future_month` | 未来月且年份已知 | 未来月份 |
 | `no_need` | `W = 0` | 本月无需到岗 |
-| `qualified` | `remain = 0` | 已合格（`A > need` 时可附「超出 A − need 天」） |
-| `below_target_ended` | 历史月且 `remain > 0` | 未达标（本月已结束） |
+| `qualified` | `remain = 0` | 已达标（`A > need` 时可附「超出 A − need 天」） |
+| `below_target_ended` | 历史月且 `remain > 0` | 未达标 · 本月已结束 |
 | `too_late` | 当前月且 `S < remain` | 已来不及 |
 | `needs_days` | 当前月且 `S ≥ remain` 且 `remain > 0` | 还差 {remain} 天 |
 
@@ -392,12 +392,12 @@ date,status,updated_at
 | 状态 | 第 3 行 | 第 4 行 |
 |---|---|---|
 | `needs_days` | `占比 {R}%，还需 {remain} 天` | `剩余 {S} 个工作日，来得及` |
-| `qualified` | `占比 {R}%，已合格`；`A > need` 时写作 `占比 {R}%，已合格（超出 {A−need} 天）` | `剩余 {S} 个工作日` |
+| `qualified` | `占比 {R}%，已达标`；`A > need` 时写作 `占比 {R}%，已达标（超出 {A−need} 天）` | `剩余 {S} 个工作日` |
 | `too_late` | `占比 {R}%，还需 {remain} 天` | `剩余 {S} 个工作日，已来不及` |
 | `no_need` | `本月无需到岗` | 不输出 |
 | `data_error` | `数据异常，请检查请假记录` | 不输出 |
-| 历史月且 `remain > 0` | `占比 {R}%，未达标（本月已结束）` | 不输出 |
-| 历史月 `qualified` | `占比 {R}%，已合格` | 不输出 |
+| 历史月且 `remain > 0` | `占比 {R}%，未达标 · 本月已结束` | 不输出 |
+| 历史月 `qualified` | `占比 {R}%，已达标` | 不输出 |
 | `data_pending` | `该年份节假日数据待补` | 不输出 |
 | `future_month` | `未来月份 / 达标需 {N} 天` | `工作日共 {W} 天` |
 
@@ -580,7 +580,7 @@ date,status,updated_at
 ```text
 2026 年 2 月
 已到岗 5 天 / 工作日 16 天
-占比 31.3%，已合格
+占比 31.3%，已达标
 剩余 5 个工作日
 
 到岗：2/2、2/3、2/4、2/5、2/6
@@ -599,7 +599,7 @@ date,status,updated_at
 ```text
 2026 年 10 月
 已到岗 4 天 / 工作日 19 天
-占比 21.1%，未达标（本月已结束）
+占比 21.1%，未达标 · 本月已结束
 
 到岗：10/8、10/9、10/12、10/13
 请假：无

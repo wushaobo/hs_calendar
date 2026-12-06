@@ -7,7 +7,7 @@
 
 | 项 | 值 |
 |---|---|
-| skillVersion | `3.1.0` |
+| skillVersion | `3.2.0` |
 | specVersion | `3` |
 | holiday dataVersion | `2027.1` |
 | 时区 | `Asia/Shanghai` |

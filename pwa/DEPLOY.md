@@ -20,4 +20,4 @@ npx --yes netlify-cli@latest deploy --prod --dir=public --site 4b8c7c24-3e4c-4da
 - 同一个 Site ID → 同一个站点、同一个 URL/origin；
 - IndexedDB 按 origin 保存；重新部署不会清空 `hs_calendar` 数据库；
 - 不要创建新站点或换站点名，否则 origin 改变，旧记录不会自动迁移；
-- 修改 `public/` 后必须递增 `public/sw.js` 的 `CACHE`（当前 `hs-calendar-v8`），部署后旧客户端才会更新缓存。
+- 修改 `public/` 后必须提升 App 版本并同步 `public/sw.js` 的 `CACHE = hs-calendar-v<版本>`（当前 `hs-calendar-v1.0.1`），部署后旧客户端才会更新缓存。

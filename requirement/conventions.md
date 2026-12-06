@@ -98,8 +98,8 @@ feasible = (S ≥ remain)                      # 仅当前月
 | `data_error` | `L > W0` | 数据异常，请检查请假记录 |
 | `future_month` | 未来月且年份已知 | 未来月份 |
 | `no_need` | `W = 0` | 本月无需到岗 |
-| `qualified` | `remain = 0` | 已合格（可附「超出 X 天」） |
-| `below_target_ended` | 历史月且 `remain > 0` | 未达标（本月已结束） |
+| `qualified` | `remain = 0` | 已达标（可附「超出 X 天」） |
+| `below_target_ended` | 历史月且 `remain > 0` | 未达标 · 本月已结束 |
 | `too_late` | 当前月且 `S < remain` | 已来不及 |
 | `needs_days` | 当前月且 `S ≥ remain` 且 `remain > 0` | 还差 {remain} 天 |
 
