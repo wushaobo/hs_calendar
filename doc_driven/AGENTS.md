@@ -22,7 +22,7 @@
   `data/holidays.json`。
 - 资料库（可读写）：`hs-calendar-records.csv`；skill 指挥 AI agent 通过 app 文件工具读写。
   资料库缺失该文件时，skill 先创建仅含表头的文件。
-- 当前 skillVersion `3.1.0`、specVersion `3`、holiday dataVersion `2027.1`；
+- 当前 skillVersion `3.2.0`、specVersion `3`、holiday dataVersion `2027.1`；
   已知年份 2026、2027，2028 及以后 `data_pending`。
 - `skillVersion` 的权威值在 `rules.md` 第 1 节，并同步到 `SKILL.md` 的
   `version`；MAJOR 跟随 specVersion。

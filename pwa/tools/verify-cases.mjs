@@ -28,6 +28,11 @@ const suite = JSON.parse(
 const publicHolidays = JSON.parse(
   readFileSync(new URL('../public/data/holidays.json', import.meta.url), 'utf8'),
 );
+const pkg = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+);
+const swSource = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
 function deepEqual(actual, expected) {
   if (Object.is(actual, expected)) return true;
@@ -445,6 +450,12 @@ check(
 
 // 2027 数据：test-cases 内嵌 calendar 只有 2026，必须用 PWA 实际打包的 holidays.json。
 check('PWA holidays dataVersion 2027.1', publicHolidays.dataVersion === '2027.1');
+
+// 缓存名必须跟随 App 版本，防止改了 public/ 却忘记更新 sw.js。
+const swCache = swSource.match(/const CACHE = '([^']+)'/)?.[1];
+check('sw.js CACHE 与 App 版本一致', swCache === `hs-calendar-v${pkg.version}`);
+const readmeAppVersion = readme.match(/App 版本 \| `([^`]+)`/)?.[1];
+check('README App 版本与 package.json 一致', readmeAppVersion === pkg.version);
 check('PWA holidays 含 2027 已知年份', isKnownYear(cal2027, 2027));
 check(
   '2027-01 / 2027-02 W0',

@@ -285,16 +285,16 @@ function renderStats() {
       break;
     case 'qualified':
       if (monthKind(state.viewMonth, state.today) === 'current') {
-        line3 = `已合格 · 剩余 ${stats.remaining_workdays} 个可用工作日`;
+        line3 = `已达标 · 剩余 ${stats.remaining_workdays} 个可用工作日`;
         if (stats.on_site_days > stats.need) {
           line3 += ` · 超出 ${stats.on_site_days - stats.need} 天`;
         }
       } else {
-        line3 = '已合格 · 本月已结束';
+        line3 = '已达标 · 本月已结束';
       }
       break;
     case 'below_target_ended':
-      line3 = '未达标（本月已结束）';
+      line3 = '未达标 · 本月已结束';
       line3Class = 'is-late';
       break;
     case 'no_need':

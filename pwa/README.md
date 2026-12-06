@@ -10,11 +10,18 @@
 |---|---|
 | 展示名 / 短名 | 到岗会疯 / 到岗 |
 | 技术标识 | `hs_calendar` |
+| App 版本 | `1.0.1` |
 | specVersion | `3` |
 | holiday dataVersion | `2027.1` |
 | 时区 | `Asia/Shanghai` |
 | 阈值 | 固定 `0.30` |
 | 语言 | `zh-CN` |
+
+### 版本规则
+
+- `App 版本`（`package.json`）、`sw.js` 的 `CACHE`（`hs-calendar-v<App 版本>`）与上表必须一致。
+- 修改 `public/` 任意静态资源时至少提升 PATCH；功能或交互变化提升 MINOR；`specVersion` 升级时提升 MAJOR。
+- 改完运行 `node tools/verify-cases.mjs`；三者不一致时验收会直接失败。
 
 ## 功能
 
@@ -120,7 +127,7 @@ node tools/verify-cases.mjs
 ## 更新节假日数据
 
 1. 用新版 `../requirement/holidays.json` 覆盖 `public/data/holidays.json`，更新 README 的 `holiday dataVersion`。
-2. 递增 `public/sw.js` 顶部的 `CACHE` 版本（当前 `hs-calendar-v8`），确保已安装的 PWA 拿到新资源。
+2. 提升 App 版本（`package.json`），同步 `public/sw.js` 顶部的 `CACHE`（当前 `hs-calendar-v1.0.1`）；验收脚本会校验两者一致。
 3. 重新部署。启动时应用会用新 JSON 覆盖 IndexedDB 中的节假日表，不会动 `day_records`。
 4. 若配置变化让已有记录不再落在工作日，应用会提示「失效记录」，由用户逐条清除或在新工作日补录。
 
@@ -153,7 +160,7 @@ node tools/verify-cases.mjs
 - 设备系统时间错误会导致「今天」和 15:00 判断错误；本应用只负责按 `Asia/Shanghai` 换算时区。
 - Netlify 在中国大陆的访问速度和稳定性不保证；这是部署目标本身的限制。
 - 无深色模式、无桌面端布局、无多用户/登录、无提醒/推送、无数据导出。
-- 修改任何 `public/` 静态资源后，必须递增 `sw.js` 的 `CACHE` 版本，否则已安装的 PWA 仍会读旧缓存。
+- 修改任何 `public/` 静态资源后，必须提升 `package.json` 的 App 版本并同步 `sw.js` 的 `CACHE`，否则已安装的 PWA 仍会读旧缓存。
 
 ## 需求来源
 
